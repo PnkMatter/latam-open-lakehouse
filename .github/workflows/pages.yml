@@ -45,11 +45,13 @@ jobs:
       - name: dbt build (models + data tests)
         working-directory: dbt
         run: dbt deps && dbt build
+      # Export BEFORE `dbt docs generate`: docs generation overwrites target/run_results.json,
+      # which is where the pipeline-health panel reads the test results from.
+      - name: Export Gold to dashboard data
+        run: python scripts/export_dashboard.py --duckdb dbt/latam.duckdb --out site/data/dashboard.json
       - name: dbt docs
         working-directory: dbt
         run: dbt docs generate
-      - name: Export Gold to dashboard data
-        run: python scripts/export_dashboard.py --duckdb dbt/latam.duckdb --out site/data/dashboard.json
       - name: Assemble site
         run: |
           mkdir -p site/dbt-docs
