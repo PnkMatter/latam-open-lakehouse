@@ -1,0 +1,24 @@
+version: 2
+
+# On DuckDB the sources read the Bronze Parquet files directly (external_location).
+# On Databricks they are Delta tables in the `bronze` schema, loaded by Auto Loader.
+sources:
+  - name: bronze
+    schema: bronze
+    description: Raw observations exactly as delivered by each API, plus lineage columns.
+    loaded_at_field: ingested_at
+    freshness:
+      warn_after: { count: 2, period: day }
+    tables:
+      - name: bcb
+        description: Banco Central do Brasil SGS series.
+        meta:
+          external_location: "read_parquet('{{ env_var('BRONZE_PATH', '../data/bronze') }}/bcb/**/*.parquet', hive_partitioning = true)"
+      - name: ibge
+        description: IBGE SIDRA tables.
+        meta:
+          external_location: "read_parquet('{{ env_var('BRONZE_PATH', '../data/bronze') }}/ibge/**/*.parquet', hive_partitioning = true)"
+      - name: fred
+        description: FRED public CSV series.
+        meta:
+          external_location: "read_parquet('{{ env_var('BRONZE_PATH', '../data/bronze') }}/fred/**/*.parquet', hive_partitioning = true)"

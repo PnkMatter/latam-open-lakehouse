@@ -1,0 +1,35 @@
+name: latam_lakehouse
+version: "0.1.0"
+config-version: 2
+profile: latam_lakehouse
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  date_spine_start: "2015-01-01"
+  date_spine_end: "2027-12-31"
+
+models:
+  latam_lakehouse:
+    staging:
+      +schema: silver
+      +materialized: view
+    intermediate:
+      +schema: silver
+      +materialized: table
+    marts:
+      +schema: gold
+      +materialized: table
+
+seeds:
+  latam_lakehouse:
+    +schema: reference
+    indicators:
+      +column_types:
+        min_value: double
+        max_value: double

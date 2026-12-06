@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: dim_indicator
+    description: Indicator catalog (one row per indicator), from the `indicators` seed.
+    columns:
+      - name: indicator_id
+        tests: [unique, not_null]
+      - name: frequency
+        tests:
+          - accepted_values:
+              values: [daily, monthly, quarterly]
+      - name: country_code
+        tests:
+          - relationships:
+              to: ref('dim_country')
+              field: country_code
+
+  - name: dim_country
+    columns:
+      - name: country_code
+        tests: [unique, not_null]
+
+  - name: dim_date
+    description: Calendar from `date_spine_start` to `date_spine_end`.
+    columns:
+      - name: date_day
+        tests: [unique, not_null]
+
+  - name: fct_indicator_observation
+    description: Clean observations at native frequency. Grain = indicator x date.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [indicator_id, observation_date]
+    columns:
+      - name: indicator_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_indicator')
+              field: indicator_id
+      - name: country_code
+        tests:
+          - relationships:
+              to: ref('dim_country')
+              field: country_code
+      - name: observation_date
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_day
+      - name: value
+        tests: [not_null]
+
+  - name: fct_indicator_monthly
+    description: Observations aggregated to month. Grain = indicator x month.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [indicator_id, month_start]
+    columns:
+      - name: observation_count
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 1

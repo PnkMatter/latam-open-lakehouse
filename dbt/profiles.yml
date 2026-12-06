@@ -1,0 +1,18 @@
+# Two targets, same models:
+#   duckdb      -> local development and CI (no credentials, reads Bronze Parquet files)
+#   databricks  -> production on Databricks (Unity Catalog), credentials from env vars
+latam_lakehouse:
+  target: "{{ env_var('DBT_TARGET', 'duckdb') }}"
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'latam.duckdb') }}"
+      threads: 4
+    databricks:
+      type: databricks
+      catalog: "{{ env_var('DATABRICKS_CATALOG', 'latam') }}"
+      schema: analytics
+      host: "{{ env_var('DATABRICKS_HOST', 'not-set') }}"
+      http_path: "{{ env_var('DATABRICKS_HTTP_PATH', 'not-set') }}"
+      token: "{{ env_var('DATABRICKS_TOKEN', 'not-set') }}"
+      threads: 4

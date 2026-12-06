@@ -1,0 +1,10 @@
+indicator_id,source,source_code,country_code,name,unit,frequency,period_format,min_value,max_value
+br_selic_target,bcb,432,BR,Selic target rate,% p.a.,daily,dd/mm/yyyy,0,50
+br_ipca_monthly,bcb,433,BR,IPCA inflation (monthly change),% m/m,monthly,dd/mm/yyyy,-5,10
+br_usd_brl,bcb,1,BR,USD/BRL exchange rate (commercial sell),BRL per USD,daily,dd/mm/yyyy,0.5,15
+br_unemployment,ibge,t/6381/n1/all/v/4099,BR,Unemployment rate (PNAD moving quarter),%,monthly,yyyymm,0,30
+br_gdp_qoq,ibge,t/5932/n1/all/v/6564/c11255/90707,BR,GDP growth (quarter over quarter),% q/q,quarterly,yyyyqq,-20,20
+us_fed_funds,fred,FEDFUNDS,US,Effective federal funds rate,% p.a.,monthly,yyyy-mm-dd,0,25
+us_cpi,fred,CPIAUCSL,US,CPI all urban consumers (index),index 1982-84=100,monthly,yyyy-mm-dd,50,1000
+us_treasury_10y,fred,DGS10,US,10-year Treasury yield,% p.a.,daily,yyyy-mm-dd,0,20
+glb_brent,fred,DCOILBRENTEU,GL,Brent crude oil price,USD per barrel,daily,yyyy-mm-dd,0,300

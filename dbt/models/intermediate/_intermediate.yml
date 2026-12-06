@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: int_observations__deduplicated
+    description: All sources unioned, one row per indicator and date (latest ingestion wins).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [indicator_id, observation_date]
+    columns:
+      - name: indicator_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('indicators')
+              field: indicator_id

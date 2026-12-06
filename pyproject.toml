@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "latam-lakehouse"
+version = "0.1.0"
+description = "Ingestion layer of the LATAM Open Lakehouse: public economic data from BCB, IBGE and FRED into a Bronze layer."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Gabriel Resende" }]
+dependencies = [
+  "httpx>=0.27,<1",
+  "tenacity>=8.5,<10",
+  "pyarrow>=17,<20",
+  "typer>=0.12,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<9",
+  "respx>=0.21,<1",
+  "ruff>=0.7,<1",
+]
+dbt = [
+  "dbt-core>=1.9,<1.10",
+  "dbt-duckdb>=1.9,<1.10",
+]
+
+[project.scripts]
+latam-lakehouse = "latam_lakehouse.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/latam_lakehouse"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Option", "typer.Argument"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,22 @@
+version: 2
+
+models:
+  - name: stg_bcb__observations
+    description: BCB observations with parsed dates and numeric values. One row per Bronze row.
+    columns: &stg_columns
+      - name: indicator_id
+        tests: [not_null]
+      - name: observation_date
+        tests: [not_null]
+      - name: value
+        description: NULL when the source delivered a missing marker.
+      - name: ingested_at
+        tests: [not_null]
+
+  - name: stg_ibge__observations
+    description: IBGE SIDRA observations; periods mapped to the first day of month/quarter.
+    columns: *stg_columns
+
+  - name: stg_fred__observations
+    description: FRED observations; "." markers mapped to NULL.
+    columns: *stg_columns
