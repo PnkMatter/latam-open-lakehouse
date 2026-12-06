@@ -1,0 +1,21 @@
+# Local Airflow (standalone: scheduler + API server + UI in one container).
+#   docker compose up --build        -> UI at http://localhost:8080
+# The admin password is printed in the logs and saved to simple_auth_manager_passwords.json.
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    command: standalone
+    user: "${AIRFLOW_UID:-50000}:0"
+    ports:
+      - "8080:8080"
+    environment:
+      DBT_TARGET: duckdb
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    volumes:
+      - ./dags:/opt/lakehouse/dags
+      - ./dbt:/opt/lakehouse/dbt
+      - ./src:/opt/lakehouse/src
+      - ./tests/fixtures:/opt/lakehouse/tests/fixtures
+      - ./data:/opt/lakehouse/data

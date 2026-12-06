@@ -46,6 +46,27 @@ The ingestion loop is per indicator, so it parallelizes trivially (Airflow dynam
 mapping). The intermediate model could become incremental (`is_incremental`, keyed on
 `ingested_at`), and Bronze could move to Auto Loader with a compaction policy.
 
-**10. What would you add next?**
-Airflow orchestration with retries and SLAs, incremental models, a production run on
-Databricks, freshness alerts, and a public dashboard.
+**10. How is the pipeline orchestrated?**
+Airflow 3 DAG `latam_lakehouse_daily`: list the catalog, run one mapped `ingest` task per
+indicator (up to 4 in parallel, each with exponential-backoff retries), apply a completeness
+gate, then `dbt build --fail-fast` and source freshness (ADR 0004).
+
+**11. Why dynamic task mapping instead of one task per source?**
+Failures are isolated and retried per indicator, the UI shows exactly which series failed, and
+a new catalog row automatically becomes a new task with no DAG change.
+
+**12. Why does each daily run re-pull 400 days instead of only yesterday?**
+Sources revise recent data (IPCA, GDP, FRED). The lookback captures revisions; deduplication
+keeps the latest ingestion. A first run with `full_refresh=true` backfills history.
+
+**13. Why run dbt in a separate virtualenv?**
+Airflow and dbt pin conflicting dependencies. Isolating dbt (`DBT_BIN`) keeps upgrades
+independent and avoids constraint conflicts.
+
+**14. How do you test a DAG?**
+CI checks for import errors, then builds the production Docker image and runs the whole DAG
+with `airflow dags test` in `fixtures` mode, then asserts that the Gold tables have rows.
+
+**15. What would you add next?**
+A production run on Databricks with Auto Loader for Bronze, incremental models, Cosmos for
+per-model tasks, a public dashboard, and dbt docs on GitHub Pages.

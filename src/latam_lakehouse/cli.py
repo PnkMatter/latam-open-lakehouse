@@ -7,23 +7,18 @@ latam-lakehouse sample                               # offline fixtures (CI)
 
 from __future__ import annotations
 
-import json
 import logging
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 
 import typer
 
-from latam_lakehouse import bronze
-from latam_lakehouse.catalog import load_catalog
-from latam_lakehouse.http import make_client
-from latam_lakehouse.sources import FetchResult, RawRecord, get_fetcher
+from latam_lakehouse import pipeline
 
 app = typer.Typer(add_completion=False, help="LATAM Open Lakehouse ingestion.")
 log = logging.getLogger("latam_lakehouse")
 
 DEFAULT_BRONZE = Path("data/bronze")
-FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "sample_bronze.json"
 
 
 @app.callback()
@@ -32,6 +27,13 @@ def _setup(verbose: bool = typer.Option(False, "--verbose", "-v")) -> None:
         level=logging.DEBUG if verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+
+
+def _select(source: str, indicator: list[str] | None) -> list[str]:
+    ids = [i for i in pipeline.list_indicator_ids(source) if not indicator or i in indicator]
+    if not ids:
+        raise typer.BadParameter("No indicators match the filters.")
+    return ids
 
 
 @app.command()
@@ -45,25 +47,14 @@ def ingest(
     """Fetch indicators from public APIs and write them to Bronze."""
     start_d = date.fromisoformat(start)
     end_d = date.fromisoformat(end) if end else date.today()
-    selected = [
-        i
-        for i in load_catalog()
-        if (source == "all" or i.source == source)
-        and (not indicator or i.indicator_id in indicator)
-    ]
-    if not selected:
-        raise typer.BadParameter("No indicators match the filters.")
 
     failures: list[str] = []
-    with make_client() as client:
-        for ind in selected:
-            try:
-                result = get_fetcher(ind.source)(client, ind, start_d, end_d)
-                path = bronze.write(bronze_path, ind, result)
-                log.info("%-18s %6d rows -> %s", ind.indicator_id, len(result.records), path)
-            except Exception:  # keep going; report all failures at the end
-                log.exception("Failed to ingest %s", ind.indicator_id)
-                failures.append(ind.indicator_id)
+    for indicator_id in _select(source, indicator):
+        try:
+            pipeline.ingest_indicator(indicator_id, start_d, end_d, bronze_path)
+        except Exception:  # keep going; report all failures at the end
+            log.exception("Failed to ingest %s", indicator_id)
+            failures.append(indicator_id)
 
     if failures:
         log.error("Failed indicators: %s", ", ".join(failures))
@@ -73,17 +64,8 @@ def ingest(
 @app.command()
 def sample(bronze_path: Path = typer.Option(DEFAULT_BRONZE, help="Bronze root folder.")) -> None:
     """Write deterministic fixture data to Bronze (no network). Used by CI and local demos."""
-    fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
-    catalog = {i.indicator_id: i for i in load_catalog()}
-    ingested_at = datetime(2026, 12, 1, 6, 0, tzinfo=UTC)
-    for indicator_id, rows in fixtures.items():
-        ind = catalog[indicator_id]
-        result = FetchResult(
-            records=[RawRecord(period_raw=p, value_raw=v) for p, v in rows],
-            source_url="fixture",
-        )
-        path = bronze.write(bronze_path, ind, result, ingested_at=ingested_at)
-        log.info("%-18s %6d rows -> %s", indicator_id, len(rows), path)
+    for indicator_id in pipeline.list_indicator_ids():
+        pipeline.ingest_fixture(indicator_id, bronze_path)
 
 
 if __name__ == "__main__":

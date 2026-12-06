@@ -7,10 +7,10 @@
 
 End-to-end lakehouse for Latin American economic data. It ingests public series from
 **Banco Central do Brasil**, **IBGE** and **FRED**, keeps them raw in a **Bronze** layer, and
-models them with **dbt** into tested **Silver** and **Gold** layers. The same models run on
-**DuckDB** (local and CI) and **Databricks** (production).
+models them with **dbt** into tested **Silver** and **Gold** layers, orchestrated daily by
+**Airflow 3**. The same models run on **DuckDB** (local and CI) and **Databricks** (production).
 
-> Status: ingestion, dbt models and CI are done. Airflow orchestration, the Databricks
+> Status: ingestion, dbt models, Airflow orchestration and CI are done. The Databricks
 > production run and a public dashboard are next (see the [roadmap](#roadmap)).
 
 ## Why
@@ -80,7 +80,7 @@ which drives both ingestion and `dim_indicator` ([ADR 0003](docs/adr/0003-catalo
 - **Plausibility bounds per indicator** (from the catalog): catches unit changes and parsing bugs
 - **Staleness** check per frequency (warning)
 
-Plus 13 Python unit tests for the connectors: 10-year window splitting, leap days, empty
+Plus 17 Python unit tests for the connectors: 10-year window splitting, leap days, empty
 windows, missing-value markers, retries on 5xx, and idempotent Bronze writes.
 
 ## Quickstart
@@ -120,15 +120,45 @@ export DATABRICKS_HOST=... DATABRICKS_HTTP_PATH=... DATABRICKS_TOKEN=... DATABRI
 dbt build
 ```
 
+## Orchestration (Airflow 3)
+
+```mermaid
+flowchart LR
+    L[list_indicators] --> I["ingest ×9<br/>(dynamic mapping, retries)"]
+    I --> V[validate_ingestion<br/>completeness gate]
+    V --> B[dbt_build<br/>models + 42 tests]
+    B --> F[dbt_source_freshness]
+```
+
+DAG [`latam_lakehouse_daily`](dags/latam_lakehouse_daily.py) runs daily at 09:00 UTC:
+- **One mapped task per indicator.** Failures are isolated and retried independently
+  (exponential backoff), and a new catalog row becomes a new task with no code change.
+- **400-day lookback** on every run to capture source revisions; `full_refresh=true` backfills from 2015.
+- **Completeness gate** before dbt; `dbt build --fail-fast` stops on the first broken test.
+- dbt runs from its **own virtualenv** (no dependency conflicts with Airflow).
+- Optional **Slack/Teams alert** on failure via `ALERT_WEBHOOK_URL`.
+- `mode=fixtures` runs the same DAG offline. **CI builds the Docker image and executes the
+  whole DAG on every push.**
+
+Run it locally (requires Docker):
+
+```bash
+docker compose up --build      # UI at http://localhost:8080 (password in the container logs)
+# Trigger "latam_lakehouse_daily" with {"full_refresh": true} the first time.
+```
+
 ## Design decisions
 
 - [ADR 0001](docs/adr/0001-dual-target-duckdb-databricks.md): same dbt models on DuckDB (dev/CI) and Databricks (prod)
 - [ADR 0002](docs/adr/0002-raw-bronze-and-idempotent-partitions.md): raw Bronze in idempotent daily partitions
 - [ADR 0003](docs/adr/0003-catalog-as-single-source-of-truth.md): one catalog drives ingestion, dimensions and data contracts
+- [ADR 0004](docs/adr/0004-airflow-orchestration.md): Airflow with dynamic task mapping, lookback ingestion, dbt in its own virtualenv
 
 ## Project structure
 
 ```
+├── dags/                    # Airflow 3 DAG
+├── docker/airflow/          # Airflow image (dbt in a separate venv)
 ├── src/latam_lakehouse/     # ingestion: catalog, HTTP client, connectors, Bronze writer, CLI
 ├── tests/                   # unit tests + fixture slice of real data
 ├── dbt/
@@ -147,7 +177,7 @@ dbt build
 - [x] Ingestion for BCB, IBGE and FRED with retries, windowing and idempotent Bronze
 - [x] dbt Silver/Gold star schema with 42 tests
 - [x] CI: lint, unit tests, offline `dbt build`, dbt docs artifact
-- [ ] Airflow DAG (dynamic task mapping per indicator, retries, SLAs)
+- [x] Airflow 3 DAG (dynamic task mapping, retries, completeness gate, alerts) tested end-to-end in CI
 - [ ] Production run on Databricks (Unity Catalog, Auto Loader for Bronze)
 - [ ] Incremental models
 - [ ] Public dashboard
