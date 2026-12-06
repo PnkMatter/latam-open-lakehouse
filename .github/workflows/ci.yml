@@ -67,14 +67,12 @@ jobs:
         run: mkdir -p data && echo "AIRFLOW_UID=$(id -u)" >> "$GITHUB_ENV"
       - name: Build Airflow image
         run: docker compose build
-      - name: Check DAG imports
-        run: |
-          docker compose run --rm airflow bash -c \
-            "airflow db migrate > /dev/null && airflow dags list-import-errors && airflow dags list | grep latam_lakehouse_daily"
+      - name: Check DAG imports and structure
+        run: docker compose run --rm -v "$PWD/scripts:/opt/lakehouse/scripts" airflow python /opt/lakehouse/scripts/check_dag.py
       - name: Run the whole DAG (fixtures mode)
         run: |
           docker compose run --rm airflow bash -c \
-            "airflow db migrate > /dev/null && airflow dags test latam_lakehouse_daily --conf '{\"mode\": \"fixtures\"}'"
+            "airflow db migrate > /dev/null && airflow dags reserialize > /dev/null && airflow dags test latam_lakehouse_daily --conf '{\"mode\": \"fixtures\"}'"
       - name: Verify Gold tables were built
         run: |
           python3 -m pip install --quiet "duckdb>=1.1"
