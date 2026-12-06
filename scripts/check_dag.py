@@ -27,7 +27,7 @@ def main() -> int:
             print(f"IMPORT ERROR in {path}:\n{error}", file=sys.stderr)
         return 1
 
-    dag = bag.get_dag("latam_lakehouse_daily")
+    dag = bag.dags.get("latam_lakehouse_daily")  # in-memory parse result; no metadata DB needed
     if dag is None:
         print("DAG latam_lakehouse_daily not found", file=sys.stderr)
         return 1
