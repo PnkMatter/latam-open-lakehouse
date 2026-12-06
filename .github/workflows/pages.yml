@@ -1,0 +1,69 @@
+name: Publish dashboard
+
+# Daily production-style run on GitHub's runners: live ingestion from the public APIs,
+# full dbt build with tests, then publish the dashboard and dbt docs to GitHub Pages.
+# If any step fails (API down, data test broken), nothing is published and the last good
+# version stays online.
+on:
+  schedule:
+    - cron: "0 10 * * *"  # 07:00 Brasília, after the Airflow-equivalent ingestion window
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "dbt/**"
+      - "src/**"
+      - "scripts/export_dashboard.py"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: .
+      BRONZE_PATH: ../data/bronze
+      DUCKDB_PATH: latam.duckdb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dbt]"
+      - name: Ingest live data (BCB, IBGE, FRED)
+        run: latam-lakehouse ingest --start 2015-01-01 --bronze-path data/bronze
+      - name: dbt build (models + data tests)
+        working-directory: dbt
+        run: dbt deps && dbt build
+      - name: dbt docs
+        working-directory: dbt
+        run: dbt docs generate
+      - name: Export Gold to dashboard data
+        run: python scripts/export_dashboard.py --duckdb dbt/latam.duckdb --out site/data/dashboard.json
+      - name: Assemble site
+        run: |
+          mkdir -p site/dbt-docs
+          cp dbt/target/index.html dbt/target/manifest.json dbt/target/catalog.json site/dbt-docs/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -19,7 +19,7 @@ Every daily pull is kept in Bronze. `int_observations__deduplicated` ranks rows 
 remain auditable.
 
 **4. Where do data quality checks run, and what do they block?**
-42 dbt tests (not_null, unique, unique combinations, relationships to the dimensions,
+35 dbt data tests (not_null, unique, unique combinations, relationships to the dimensions,
 accepted values, accepted ranges, plausibility bounds per indicator) run in `dbt build`. A
 failing test stops downstream models and fails CI. Staleness is a warning-level test because
 publication lags vary.

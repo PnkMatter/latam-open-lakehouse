@@ -53,6 +53,26 @@ models:
       - name: value
         tests: [not_null]
 
+  - name: mart_macro_monthly
+    description: >
+      Wide monthly table for the public dashboard, with derived metrics: IPCA compounded over
+      12 months, US CPI year over year, ex-post real policy rates and the BR-US real-rate
+      differential. Grain = month.
+    columns:
+      - name: month_start
+        tests: [unique, not_null]
+      - name: br_ipca_12m
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: -5
+              max_value: 30
+      - name: br_real_rate
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: -20
+              max_value: 30
+              config: { severity: warn }
+
   - name: fct_indicator_monthly
     description: Observations aggregated to month. Grain = indicator x month.
     tests:

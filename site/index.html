@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LATAM Macro Monitor — LATAM Open Lakehouse</title>
+  <meta name="description" content="Brazil vs US macro indicators (rates, inflation, real rates, FX, labor) refreshed daily by an open-source lakehouse: Python, dbt, Airflow, DuckDB/Databricks." />
+  <meta property="og:title" content="LATAM Macro Monitor" />
+  <meta property="og:description" content="Brazil vs US macro indicators, refreshed daily by an open-source dbt + Airflow lakehouse." />
+  <meta name="theme-color" content="#070b16" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">GR</span>
+        <div>
+          <h1>LATAM Macro Monitor</h1>
+          <p class="sub">Brazil vs United States · refreshed daily by an open-source lakehouse</p>
+        </div>
+      </div>
+      <nav class="links" aria-label="Project links">
+        <a href="https://github.com/PnkMatter/latam-open-lakehouse">GitHub</a>
+        <a href="dbt-docs/">dbt docs</a>
+        <a href="https://pnkmatter.github.io/Gabriel-Resende-Portfolio/">Author</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="kpi-title">
+      <h2 id="kpi-title" class="eyebrow">Latest readings</h2>
+      <div id="kpis" class="kpis" role="list"></div>
+    </section>
+
+    <div class="controls" role="group" aria-label="Time range">
+      <span class="controls-label">Range</span>
+      <button type="button" data-range="36">3Y</button>
+      <button type="button" data-range="60" class="active" aria-pressed="true">5Y</button>
+      <button type="button" data-range="120">10Y</button>
+      <button type="button" data-range="0">All</button>
+      <span class="legend" aria-hidden="true">
+        <span class="swatch br"></span>Brazil
+        <span class="swatch us"></span>United States
+        <span class="swatch gl"></span>Global
+      </span>
+    </div>
+
+    <section class="grid">
+      <article class="card wide">
+        <header><h3>Policy rates</h3><p>Selic target (end of month) vs effective Fed funds, % p.a.</p></header>
+        <div class="chart" id="chart-rates" role="img" aria-label="Line chart of Brazil Selic and US Fed funds rates"></div>
+      </article>
+      <article class="card">
+        <header><h3>Inflation</h3><p>IPCA compounded 12 months vs US CPI year over year, %</p></header>
+        <div class="chart" id="chart-inflation" role="img" aria-label="Line chart of Brazil and US inflation"></div>
+      </article>
+      <article class="card">
+        <header><h3>Real policy rates</h3><p>Policy rate minus trailing 12-month inflation, %</p></header>
+        <div class="chart" id="chart-real" role="img" aria-label="Line chart of Brazil and US real interest rates"></div>
+      </article>
+      <article class="card">
+        <header><h3>USD / BRL</h3><p>Monthly average, BRL per USD</p></header>
+        <div class="chart sm" id="chart-fx" role="img" aria-label="Line chart of the USD/BRL exchange rate"></div>
+      </article>
+      <article class="card">
+        <header><h3>Brent crude</h3><p>Monthly average, USD per barrel</p></header>
+        <div class="chart sm" id="chart-brent" role="img" aria-label="Line chart of Brent crude oil price"></div>
+      </article>
+      <article class="card">
+        <header><h3>Unemployment (Brazil)</h3><p>PNAD moving quarter, %</p></header>
+        <div class="chart sm" id="chart-unemp" role="img" aria-label="Line chart of Brazil unemployment rate"></div>
+      </article>
+      <article class="card">
+        <header><h3>GDP growth (Brazil)</h3><p>Quarter over quarter, %</p></header>
+        <div class="chart sm" id="chart-gdp" role="img" aria-label="Bar chart of Brazil quarterly GDP growth"></div>
+      </article>
+    </section>
+
+    <section class="card table-card">
+      <header class="table-head">
+        <div><h3>Data table</h3><p>The numbers behind the charts (latest 24 months).</p></div>
+        <button type="button" id="toggle-table" aria-expanded="false" aria-controls="data-table">Show table</button>
+      </header>
+      <div id="data-table" class="table-wrap" hidden></div>
+    </section>
+
+    <section class="grid two">
+      <article class="card">
+        <header><h3>Pipeline health</h3><p>Every number above passed these checks before publishing.</p></header>
+        <dl id="health" class="health"></dl>
+      </article>
+      <article class="card">
+        <header><h3>How it's built</h3><p>Public APIs → Bronze → dbt Silver/Gold → this page.</p></header>
+        <ol class="steps">
+          <li><b>Ingest:</b> Python connectors for BCB, IBGE and FRED, with retries and idempotent Parquet partitions.</li>
+          <li><b>Model:</b> dbt staging, dedup and a star schema, with data tests that block publishing.</li>
+          <li><b>Orchestrate:</b> Airflow 3 DAG with one mapped task per indicator.</li>
+          <li><b>Publish:</b> GitHub Actions rebuilds this page daily from the Gold layer.</li>
+        </ol>
+      </article>
+    </section>
+
+    <section class="card">
+      <header><h3>Indicators</h3><p>Catalog and coverage, straight from <code>dim_indicator</code>.</p></header>
+      <div id="catalog" class="table-wrap"></div>
+    </section>
+
+    <p class="foot">
+      Data: Banco Central do Brasil (SGS), IBGE (SIDRA), Federal Reserve Bank of St. Louis (FRED).
+      For information only; not investment advice. <span id="generated"></span>
+    </p>
+  </main>
+</body>
+</html>

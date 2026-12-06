@@ -26,3 +26,7 @@ profiles.local.yml
 Thumbs.db
 .vscode/
 .idea/
+
+# Generated dashboard artifacts (built by the Pages workflow)
+site/data/
+site/dbt-docs/

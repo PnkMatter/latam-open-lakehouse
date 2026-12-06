@@ -16,7 +16,7 @@ SQL warehouse per PR is unnecessary for a project of this size.
 - CI loads deterministic fixtures (a real data slice) and runs `dbt build` on DuckDB.
 
 ## Consequences
-- PRs get a full build plus 42 tests in about a minute, with no secrets and no cost.
+- PRs get a full build plus 35 data tests in about a minute, with no secrets and no cost.
 - Any SQL that one engine lacks will fail locally or in CI first; if that happens, put the
   difference behind an `adapter.dispatch` macro instead of forking models.
 - A scheduled production run on Databricks is still required to catch warehouse-specific
